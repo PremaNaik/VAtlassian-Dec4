@@ -212,6 +212,11 @@ modules:
     - key: va-on-sprint-event
       function: on-sprint-event
       events: [ avi:jira-software:started:sprint, avi:jira-software:closed:sprint ]
+    # Install-time provisioning of the Test Management work types (src/triggers/app-installed.js).
+    # Retried by the five-minute job until verified (src/jobs/typeProvision.js).
+    - key: va-on-app-installed
+      function: on-app-installed
+      events: [ avi:forge:installed:app ]
 
   # Temporary live probe for the attachment design (src/jobs/probe.js).
   # Read-only, guarded by the encrypted PROBE_SECRET variable. Remove when done.
@@ -311,6 +316,8 @@ modules:
       handler: triggers/issue-link.run
     - key: on-sprint-event
       handler: triggers/sprint-event.run
+    - key: on-app-installed
+      handler: triggers/app-installed.run
 
     - key: runner-five-minute
       handler: jobs/runner.runFiveMinute
