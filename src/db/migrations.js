@@ -3,6 +3,7 @@
  * Traceability seams (reserved names only): va_trace_node, va_trace_edge, va_trace_run.
  * Configuration namespace reserved: trace.*. Baseline baseline_id is the trace anchor.
  */
+import { TYPE_PROVISIONING_MIGRATIONS } from '../testmgmt/typeMigrations.js';
 import { PLANNING_MIGRATIONS } from '../testmgmt/planningMigrations.js';
 import { REPORT_MIGRATIONS } from '../testmgmt/reportMigrations.js';
 import { BUG_MIGRATIONS } from '../testmgmt/bugStore.js';
@@ -1147,5 +1148,6 @@ export const MIGRATIONS = [
     PRIMARY KEY (account_id)
   )` },
   // Signed sprint start and completion (db/sprintStore.js, lib/sprintStart.js).
+  ...TYPE_PROVISIONING_MIGRATIONS,
   ...SPRINT_MIGRATIONS
 ];

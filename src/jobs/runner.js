@@ -15,6 +15,7 @@ const jobs = {
   seal: () => import('./seal.js').then(m => m.run()),
   directoryReconcile: () => import('./directoryReconcile.js').then(m => m.run()),
   devicecheck: () => import('./devicecheck.js').then(m => m.run()),
+  typeProvision: options => import('./typeProvision.js').then(m => m.run(options)),
   prune: () => import('./prune.js').then(m => m.run())
 };
 
@@ -44,7 +45,7 @@ const SWEEP_BUDGET_MS = { reconcile: 20000, rehash: 40000 };
 
 export function runFiveMinute(_request, { jobs: implementations = jobs, now = Date.now } = {}) {
   const deadline = now() + 45000;
-  return withRequestCache(() => runList(['migrate', 'alerts', 'sourceLinks'], implementations, {
+  return withRequestCache(() => runList(['migrate', 'alerts', 'sourceLinks', 'typeProvision'], implementations, {
     sourceLinks: { deadline, maxIntents: 2, maxWrites: 10 }
   }));
 }
