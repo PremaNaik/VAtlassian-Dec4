@@ -217,6 +217,10 @@ modules:
     - key: va-on-app-installed
       function: on-app-installed
       events: [ avi:forge:installed:app ]
+    # A project created after install gets the five work types too (src/triggers/project-created.js).
+    - key: va-on-project-created
+      function: on-project-created
+      events: [ avi:jira:created:project ]
 
   # Temporary live probe for the attachment design (src/jobs/probe.js).
   # Read-only, guarded by the encrypted PROBE_SECRET variable. Remove when done.
@@ -318,6 +322,8 @@ modules:
       handler: triggers/sprint-event.run
     - key: on-app-installed
       handler: triggers/app-installed.run
+    - key: on-project-created
+      handler: triggers/project-created.run
 
     - key: runner-five-minute
       handler: jobs/runner.runFiveMinute

@@ -61,6 +61,33 @@ async function provisionProject(jira, project, typeIds) {
  * One provisioning run. Resumes from the stored project cursor and stops when
  * the time budget is spent, so a large site never blows the function limit.
  */
+/**
+ * One project, for a project created after install (triggers/project-created.js).
+ * A failure marks the state PENDING so the five-minute job retries it; the
+ * retry is a full pass, which is idempotent.
+ */
+export async function provisionOneProject({ jira, state, projectId, now = Date.now }) {
+  const prior = (await state.read()) ?? { status: 'PENDING', attempts: 0, projectCursor: 0, workTypes: null, report: {} };
+  const typeMap = await ensureWorkTypes(jira);
+  const typeIds = WORK_TYPES.map(wt => typeMap[wt.role].id);
+  const project = await jira.getProject(projectId);
+  let outcome;
+  let lastError = null;
+  try {
+    outcome = await provisionProject(jira, { id: String(projectId), style: project?.style }, typeIds);
+  } catch (error) {
+    outcome = 'ERROR';
+    lastError = error?.message ?? String(error);
+  }
+  const ok = outcome === 'ADDED' || outcome === 'ALREADY' || outcome === 'TEAM_MANAGED';
+  const counts = { [outcome]: 1 };
+  const report = { ...(prior.report ?? {}), lastProjectId: String(projectId), lastOutcome: outcome, lastRunAt: now() };
+  if (!ok) {
+    await state.write({ ...prior, status: 'PENDING', workTypes: Object.fromEntries(WORK_TYPES.map(wt => [wt.role, typeMap[wt.role].id])), report, lastError: lastError ?? outcome });
+  }
+  return { outcome: ok ? 'PROVISIONED' : 'RETRY', projectOutcome: outcome, counts };
+}
+
 export function createTypeProvisioner({ jira, state, now = Date.now, budgetMs = 40000, projectsPerRun = PROJECTS_PER_RUN }) {
   async function run() {
     const started = now();

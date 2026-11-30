@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTypeProvisioner, WORK_TYPES, MAX_ATTEMPTS } from '../src/testmgmt/typeProvisioning.js';
+import { createTypeProvisioner, provisionOneProject, WORK_TYPES, MAX_ATTEMPTS } from '../src/testmgmt/typeProvisioning.js';
+import { run as runProjectCreated } from '../src/triggers/project-created.js';
 
 /** In-memory Jira site: issue types, projects, and issue type schemes. */
 function fakeSite({ types = [], projects = [], schemes = {}, failProject = null, forbidden = false } = {}) {
@@ -21,6 +22,11 @@ function fakeSite({ types = [], projects = [], schemes = {}, failProject = null,
       site.types.push(t);
       site.created.push(name);
       return t;
+    },
+    async getProject(projectId) {
+      const found = projects.find(p => String(p.id) === String(projectId));
+      if (!found) { const e = new Error('404'); e.status = 404; throw e; }
+      return { ...found };
     },
     async listProjects(startAt) {
       const values = projects.slice(startAt, startAt + 50);
@@ -184,4 +190,33 @@ test('does nothing once complete, and gives up after the attempt limit', async (
 
   const exhausted = memoryState({ status: 'PENDING', attempts: MAX_ATTEMPTS, projectCursor: 0 });
   assert.equal((await createTypeProvisioner({ jira: site.jira, state: exhausted }).run()).outcome, 'GAVE_UP');
+});
+
+test('a project created after install gets the five types in its scheme', async () => {
+  const site = fakeSite({ projects: [classic(7)], schemes: { 7: { id: 'S7', issueTypeIds: ['1'] } } });
+  const state = memoryState({ status: 'COMPLETE', attempts: 1, projectCursor: 0, workTypes: null, report: {} });
+  const result = await provisionOneProject({ jira: site.jira, state, projectId: '7' });
+  assert.equal(result.outcome, 'PROVISIONED');
+  assert.equal(result.projectOutcome, 'ADDED');
+  assert.equal(site.schemes[7].issueTypeIds.length, 6);
+  assert.equal(state.value.status, 'COMPLETE', 'a successful project leaves the install state alone');
+});
+
+test('a team-managed project created later is left alone', async () => {
+  const site = fakeSite({ projects: [teamManaged(8)], schemes: {} });
+  const result = await provisionOneProject({ jira: site.jira, state: memoryState(), projectId: '8' });
+  assert.equal(result.projectOutcome, 'TEAM_MANAGED');
+  assert.equal(site.schemeWrites.length, 0);
+});
+
+test('a failed new project is marked PENDING so the five-minute job retries it', async () => {
+  const site = fakeSite({ projects: [classic(9)], failProject: 9, schemes: { 9: { id: 'S9', issueTypeIds: [] } } });
+  const state = memoryState({ status: 'COMPLETE', attempts: 1, projectCursor: 0, workTypes: null, report: {} });
+  const result = await provisionOneProject({ jira: site.jira, state, projectId: '9' });
+  assert.equal(result.outcome, 'RETRY');
+  assert.equal(state.value.status, 'PENDING');
+});
+
+test('a project-created event without a numeric project id is ignored', async () => {
+  assert.equal((await runProjectCreated({ eventType: 'avi:jira:created:project', project: {} }, {})).outcome, 'IGNORED');
 });

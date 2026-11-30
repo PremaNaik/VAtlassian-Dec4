@@ -30,6 +30,9 @@ export function createJiraAppClient() {
       return json(await forge.asApp().requestJira(route`/rest/api/3/issuetype`,
         post({ name, description, type: 'standard' })), 'create issue type');
     },
+    async getProject(projectId) {
+      return json(await forge.asApp().requestJira(route`/rest/api/3/project/${projectId}`), 'read project');
+    },
     async listProjects(startAt) {
       return json(await forge.asApp().requestJira(route`/rest/api/3/project/search?startAt=${startAt}&maxResults=50`),
         'list projects');
