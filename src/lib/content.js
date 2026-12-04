@@ -38,11 +38,7 @@ export const ALWAYS_CONTROLLED_FIELDS = [
   { field_id: 'summary', field_kind: 'TEXT', field_name: 'Summary' },
   { field_id: 'description', field_kind: 'ADF', field_name: 'Description' },
   { field_id: 'issuelinks', field_kind: 'LINKS', field_name: 'Linked Issues' },
-  { field_id: 'subtasks', field_kind: 'SUBTASKS', field_name: 'Subtasks' },
-  // Reassigning an item is a change to the approved work. Normalises to the accountId, or null when unassigned.
-  { field_id: 'assignee', field_kind: 'SCALAR', field_name: 'Assignee' },
-  // Priority is CRITICAL in DEFAULT_LADDER (lib/materiality.js); a change to it is drift.
-  { field_id: 'priority', field_kind: 'SCALAR', field_name: 'Priority' }
+  { field_id: 'subtasks', field_kind: 'SUBTASKS', field_name: 'Subtasks' }
 ];
 
 /**

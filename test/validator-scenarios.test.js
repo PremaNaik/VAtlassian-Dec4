@@ -1039,16 +1039,16 @@ test('S127 editing a child holds the child only, and the child\'s own panel can 
   assert.deepEqual(panel.baseline.capturedBy, { issueKey: 'P-1', version: 1 });
 });
 
-test('S128 the parent is held while a child is drifted, and its panel offers the decision covering it', async () => {
+test('S128 the parent is not held while a child is drifted, and its panel offers the decision covering it', async () => {
   const { w } = familyWorld();
   w.edit('P-2', { summary: 'child edited' });
-  await heldFromBelow(w, 'P-1', 'P-2');
+  await freeEverywhere(w, 'P-1');
   const { panel } = await agree(w, 'P-1');
   assert.equal(panel.drift.count, 0, 'the parent\'s own fields are unchanged');
   assert.equal(panel.drift.childrenAwaiting, 1);
   assert.equal(panel.drift.canApprove, true);
   assert.equal(panel.drift.canReject, true);
-  assert.match(panel.state, /^Held: P-2, below this work item, has changes awaiting a decision there/);
+  assert.match(panel.state, /1 child work item has changes awaiting a decision/);
 });
 
 test('S129 a field the child\'s type does not track is not the child\'s drift', async () => {
@@ -1058,10 +1058,9 @@ test('S129 a field the child\'s type does not track is not the child\'s drift', 
   assert.equal((await w.panel('P-1')).drift.childrenAwaiting, 0);
 });
 
-// Drift is FLAGGED upward and HELD downward (user, 2026-10-12), and HELD upward
-// too (user, 2026-11-22): a drifted item holds itself, everything below it, and
-// every ancestor above it (Jira's parent field), never a sibling or a linked
-// issue. lib/ancestorHold.js.
+// Drift is FLAGGED upward and HELD downward (user, 2026-10-12): a drifted item
+// holds itself and everything below it (Jira's parent field), never an
+// ancestor, a sibling or a linked issue. lib/ancestorHold.js.
 const heldFrom = async (w, key, aboveKey) => {
   const verdicts = await w.verdicts(key);
   assert.ok(Object.keys(verdicts).length > 0, 'no transitions to check');
@@ -1069,17 +1068,6 @@ const heldFrom = async (w, key, aboveKey) => {
     assert.equal(r.result, false, `transition ${id} of ${key} should be held from above`);
     assert.match(r.errorMessage, new RegExp(`^${aboveKey}, above this work item, has changed since it was approved`),
       `transition ${id} of ${key} should name ${aboveKey}`);
-  }
-};
-
-// The reverse hold (2026-11-22): a parent cannot move while a child below it has drift.
-const heldFromBelow = async (w, key, belowKey) => {
-  const verdicts = await w.verdicts(key);
-  assert.ok(Object.keys(verdicts).length > 0, 'no transitions to check');
-  for (const [id, r] of Object.entries(verdicts)) {
-    assert.equal(r.result, false, `transition ${id} of ${key} should be held from below`);
-    assert.match(r.errorMessage, new RegExp(`^${belowKey}, below this work item, has changed since it was approved`),
-      `transition ${id} of ${key} should name ${belowKey}`);
   }
 };
 
@@ -1093,32 +1081,32 @@ test('S130 the parent\'s own edit holds the parent and every child below it, eac
   for (const key of ['P-1', 'P-2', 'P-3', 'P-4']) await agree(w, key);
   const child = await w.panel('P-4');
   assert.equal(child.drift.count, 0, 'nothing changed in the grandchild itself');
-  assert.deepEqual(child.drift.heldBy, { issueKey: 'P-1', issueId: Number(w.issue('P-1').id), depth: 2, direction: 'above' });
+  assert.deepEqual(child.drift.heldBy, { issueKey: 'P-1', issueId: Number(w.issue('P-1').id), depth: 2 });
   assert.match(child.state, /^Held: P-1, above this work item, has changes awaiting a decision there/);
 });
 
-test('S138 a middle item\'s edit holds its own subtree and its parent, never its sibling', async () => {
+test('S138 a middle item\'s edit holds its own subtree, never its parent or its sibling', async () => {
   const { w } = familyWorld({ grandchild: true });
   w.edit('P-2', { summary: 'middle edited' });
   await heldEverywhere(w, 'P-2');
   await heldFrom(w, 'P-4', 'P-2');
-  await heldFromBelow(w, 'P-1', 'P-2');
+  await freeEverywhere(w, 'P-1');
   await freeEverywhere(w, 'P-3');
   for (const key of ['P-1', 'P-2', 'P-3', 'P-4']) await agree(w, key);
   assert.equal((await w.panel('P-1')).drift.childrenAwaiting, 1, 'the flag still climbs to the top');
 });
 
-test('S139 a grandchild\'s edit flags EVERY ancestor and holds each of them until it is decided', async () => {
+test('S139 a grandchild\'s edit flags EVERY ancestor, the middle one included, and holds none of them', async () => {
   const { w } = familyWorld({ grandchild: true });
   w.edit('P-4', { labels: ['gamma'] });
   await heldEverywhere(w, 'P-4');
-  await heldFromBelow(w, 'P-2', 'P-4');
-  await heldFromBelow(w, 'P-1', 'P-4');
+  await freeEverywhere(w, 'P-2');
+  await freeEverywhere(w, 'P-1');
   const middle = await w.panel('P-2');
   assert.equal(middle.drift.count, 0);
   assert.equal(middle.drift.childrenAwaiting, 1, 'a child captured by its parent still sees the drift under it');
   assert.equal(middle.drift.canApprove, true, 'and can decide it: its decision covers its subtree');
-  assert.match(middle.state, /^Held: P-4, below this work item, has changes awaiting a decision there/);
+  assert.match(middle.state, /1 child work item has changes awaiting a decision/);
   assert.equal((await w.panel('P-1')).drift.childrenAwaiting, 1);
 });
 
@@ -1217,8 +1205,8 @@ test('S136 grandchildren get their own baselines too, and are held on their own'
   assert.ok(children.some(c => c.issue_id === Number(w.issue('P-4').id)));
   w.edit('P-4', { labels: ['gamma'] });
   await heldEverywhere(w, 'P-4');
-  await heldFromBelow(w, 'P-2', 'P-4');
-  await heldFromBelow(w, 'P-1', 'P-4');
+  await freeEverywhere(w, 'P-2');
+  await freeEverywhere(w, 'P-1');
   assert.equal((await w.panel('P-1')).drift.childrenAwaiting, 1);
 });
 
@@ -1305,20 +1293,11 @@ test('S146 a baseline captured before attachments were tracked is not drifted by
   await freeEverywhere(w, 'T-1');
 });
 
-test('S147 a child\'s file change holds the child and its parent', async () => {
+test('S147 a child\'s file change holds the child, not its parent', async () => {
   const { w } = await familyWorld({ subtaskTracked: [
     { field_id: 'summary', field_kind: 'TEXT', store_values: true, materiality: 'MAJOR' },
     { field_id: 'attachment', field_kind: 'ATTACHMENTS', store_values: true, materiality: 'MAJOR' }] });
   w.edit('P-2', { attachment: [attached('555', 'child-added.png')] });
   await heldEverywhere(w, 'P-2');
-  await heldFromBelow(w, 'P-1', 'P-2');
-});
-
-test('S148 the parent shows partial drift when its own fields and a child both changed', async () => {
-  const { w } = familyWorld();
-  w.edit('P-1', { summary: 'parent edited' });
-  w.edit('P-2', { summary: 'child edited' });
-  const panel = await w.panel('P-1');
-  assert.equal(panel.drift.partial, true);
-  assert.match(panel.state, /^Partial drift: changes on this item and in 1 child work item need a decision/);
+  await freeEverywhere(w, 'P-1');
 });

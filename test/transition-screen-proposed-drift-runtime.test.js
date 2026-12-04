@@ -59,8 +59,6 @@ function fixture({ disabled = false, tracked = declared } = {}) {
   };
   w.jira = async path => {
     w.reads.push(String(path));
-    // This fixture has no child work items: the children lookup answers empty.
-    if (String(path).startsWith('/rest/api/3/search/jql')) return { ok: true, json: async () => ({ issues: [], isLast: true }) };
     const key = String(path).match(/\/issue\/([^/?]+)/)?.[1];
     if (String(path).includes('/status/2')) return { ok: true, json: async () => ({ statusCategory: { key: 'done' } }) };
     if (String(path).includes('/transitions?')) return { ok: true, json: async () => ({ transitions: [{ id: '60', to: { id: '2' } }] }) };

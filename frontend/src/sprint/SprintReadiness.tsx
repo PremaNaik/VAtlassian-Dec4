@@ -55,6 +55,7 @@ export default function SprintReadiness() {
   const [endDate, setEndDate] = useState('');
   const [destination, setDestination] = useState('');
   const [operation, setOperation] = useState<{ id: string; state: string } | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
   const sequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -85,6 +86,18 @@ export default function SprintReadiness() {
     return () => clearTimeout(timer);
   }, [operation]);
 
+  /** Authentication step before a signer sees the readiness of a future sprint. */
+  async function unlock() {
+    if (busy || code.length !== CODE_LENGTH) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const reply = await invoke<Reply>('sprint:unlock', { code });
+      if (!reply.success) { setError(reply.error ?? 'The code was not accepted.'); setCode(''); return; }
+      setUnlocked(true); setCode('');
+    } catch (e) { setError(errorMessage(e)); }
+    finally { setBusy(false); }
+  }
+
   async function start() {
     if (!data?.assessment || busy) return;
     setBusy(true); setError(''); setMessage('');
@@ -114,6 +127,8 @@ export default function SprintReadiness() {
 
   if (loading && !data) return <Loading label="Checking this sprint…" />;
   const sprint = data?.sprint;
+  // A future sprint's readiness is hidden from everyone until the authenticator step passes.
+  const gated = !unlocked;
   const header = (
     <Facts items={[
       { label: 'Sprint', value: sprint?.name ?? 'Unknown sprint' },
@@ -145,7 +160,17 @@ export default function SprintReadiness() {
         {data?.success && header}
         {roleNote}
 
-        {data?.success && sprint?.state === 'future' && data.assessment && <>
+        {data?.success && sprint?.state === 'future' && gated && <Card title="Authentication">
+          <div className="va-stack">
+            <p className="va-muted">Enter your authenticator code to check the readiness of this sprint's work items.</p>
+            <Field label="Authenticator code" hint="The six-digit code from your authenticator app.">
+              <CodeInput value={code} onChange={setCode} onSubmit={() => void unlock()} disabled={busy} />
+            </Field>
+            <div><Button appearance="primary" isDisabled={busy || code.length !== CODE_LENGTH} onClick={() => void unlock()}>{busy ? 'Checking…' : 'Continue'}</Button></div>
+          </div>
+        </Card>}
+
+        {data?.success && sprint?.state === 'future' && data.assessment && !gated && <>
           {data.assessment.empty ? <EmptyState title="This sprint has no work items">Add work items before starting it.</EmptyState> : <>
             <Notice danger={!data.assessment.ready}>
               {data.assessment.ready

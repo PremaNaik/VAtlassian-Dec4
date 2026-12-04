@@ -13,9 +13,26 @@ frontend/dist/
 
 # Requirements setup: inspection reports and created-object state (site data).
 scripts/requirements-setup/.out/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+.env*
+!.env.example
+.DS_Store
+*.log
+.forge/
+.container-service-assets/
+scripts/requirements-setup/.out/
 .claude/
 .scratch/
 docs/acceptance/live-fixtures/
 docs/acceptance/qa-handover-2026-10-30/
 docs/acceptance/governed-verification-qa-2026-11-02/governed-verification-qa.zip
 **/live-readback.json
+cd
+forge
+npm
+tsc
+tall
+tall list
+vatlassian-frontend@0.0.0

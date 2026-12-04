@@ -242,10 +242,7 @@ function fixture() {
   f.sign=async(extra={})=>{
     const args={...f.args,payload:{...f.args.payload,...extra}};
     const c=await f.api.challenge(args);assert.equal(c.success,true,JSON.stringify(c));
-    const submitted=await f.api.submit({...args,payload:{...args.payload,challengeId:c.challengeId}});
-    // The client publishes a capturing transition's baseline right after its submit.
-    if(submitted.state==='AWAITING_BASELINE') return f.api.publish({context:args.context,payload:{approvalId:submitted.approvalId,issueKey:args.payload.issueKey,preauthorize:args.payload.preauthorize}});
-    return submitted;
+    return f.api.submit({...args,payload:{...args.payload,challengeId:c.challengeId}});
   };
   f.issue.fields.summary='reviewed drift';
   return f;

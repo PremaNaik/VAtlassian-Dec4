@@ -124,15 +124,6 @@ export function world({ workflow = WORKFLOW, tracked = TRACKED } = {}) {
     const res = (status, body) => ({ ok: status < 300, status, json: async () => clone(body), text: async () => JSON.stringify(body) });
     const m = path.match(/^\/rest\/api\/3\/issue\/([^/?]+)(\/transitions)?/);
     if (path.startsWith('/rest/api/3/myself')) return res(200, { accountId: w.actor ?? 'reviewer', displayName: 'Reviewer', active: true });
-    // Children of a key, as lib/approval/runtime.js asks for them: the fake's own
-    // issues whose parent is that key. Any other JQL is refused rather than guessed.
-    if (path.startsWith('/rest/api/3/search/jql')) {
-      const jql = String(JSON.parse(options.body ?? '{}').jql ?? '');
-      const parentOf = jql.match(/^parent = ([A-Z][A-Z0-9_]*-\d+)$/);
-      if (!parentOf) return res(400, {});
-      const children = [...w.issues.values()].filter(i => i.fields?.parent?.key === parentOf[1]);
-      return res(200, { issues: children.map(i => ({ id: i.id, key: i.key, fields: clone(i.fields) })), isLast: true });
-    }
     if (!m) return res(404, {});
     const issue = [...w.issues.values()].find(i => i.key === m[1] || i.id === m[1]);
     if (!issue) return res(404, {});

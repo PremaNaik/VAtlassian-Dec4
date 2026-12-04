@@ -22,6 +22,7 @@ export default function AdminsPage({bootstrap=false,onBootstrap}:{bootstrap?:boo
   {bootstrap?<Card title="Claim the first administrator role"><p>A Jira administrator can initialize access to VAtlassian.</p><Button appearance="primary" isDisabled={busy} onClick={()=>run(()=>invoke<Result>('admin:bootstrap'),onBootstrap)}>Claim administrator role</Button></Card>:<>
    <Card title="Grant administrative access"><fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}><UserPicker value={person} onChange={setPerson}/></fieldset><Button appearance="primary" isDisabled={busy||!person} onClick={()=>run(()=>invoke<Result>('admin:grantAdmin',{targetAccountId:person?.accountId}),()=>setPerson(null))}>Add administrator</Button></Card>
    <Card flush>{loading?<Loading label="Loading administrators…"/>:!loaded?<p>Administrator roster is unavailable.</p>:<Table columns={[{key:'person',label:'Administrator'},{key:'state',label:'Status'},{key:'actions',label:'Actions'}]}>{admins.map(a=><tr key={a.accountId}><td><Person name={a.displayName}/></td><td>{a.state}</td><td>{a.state==='ACTIVE'&&(a.canRevoke===false?<span className="va-muted">{a.revokeReason}</span>:<Button isDisabled={busy} onClick={()=>run(()=>invoke<Result>('admin:revokeAdmin',{targetAccountId:a.accountId}))}>Revoke</Button>)}</td></tr>)}</Table>}</Card>
+   <Card title="Database maintenance"><Button isDisabled={busy} onClick={()=>run(()=>invoke<Result>('admin:runMigrations'))}>Run pending migrations</Button></Card>
   </>}
  </div></Page>;
 }

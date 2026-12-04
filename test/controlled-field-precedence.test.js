@@ -108,12 +108,12 @@ test('exact ACTIVE re-enables a custom field over a wildcard exclusion', async (
   assert.equal(captured(fields).values[CUSTOM_FIELD], 'Customer evidence');
 });
 
-test('exclusions cannot disable the six always-controlled fields', async () => {
-  table(['summary', 'description', 'issuelinks', 'subtasks', 'assignee', 'priority'].flatMap(field_id => [
+test('exclusions cannot disable the four always-controlled fields', async () => {
+  table(['summary', 'description', 'issuelinks', 'subtasks'].flatMap(field_id => [
     row({ field_id }), row({ field_id, issue_type_id: '10001', state: 'EXCLUDED' })
   ]));
   const fields = await read();
   assert.deepEqual(fields.map(f => [f.field_id, f.field_kind]), [
-    ['summary', 'TEXT'], ['description', 'ADF'], ['issuelinks', 'LINKS'], ['subtasks', 'SUBTASKS'], ['assignee', 'SCALAR'], ['priority', 'SCALAR']
+    ['summary', 'TEXT'], ['description', 'ADF'], ['issuelinks', 'LINKS'], ['subtasks', 'SUBTASKS']
   ]);
 });

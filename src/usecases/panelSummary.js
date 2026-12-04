@@ -11,7 +11,7 @@ import { credentialState } from '../db/credentialStore.js';
 import { isActiveAdmin } from '../db/adminStore.js';
 import { restoresForIssue, restoreReaching } from '../db/restoreStore.js';
 import { activeRootsForNode, rootNodeDigests, driftedDescendants, driftedDescendantsOfNode, capturingParent } from '../db/baselineTreeStore.js';
-import { driftedAncestor, driftedDescendant, viewerAncestorDeps } from '../lib/ancestorHold.js';
+import { driftedAncestor, viewerAncestorDeps } from '../lib/ancestorHold.js';
 import { isEligible } from '../lib/reviewer.js';
 import { baselinePolicy } from '../lib/baselinePolicy.js';
 import { baselineDecisionMeaning } from '../lib/approval/challenge.js';
@@ -116,18 +116,6 @@ async function heldFromAbove(issue, projectId) {
   }
 }
 
-/** The nearest drifted child holding this item from below (2026-11-22), or null. Never throws. */
-async function heldFromBelow(issue, projectId) {
-  try {
-    const deps = await viewerAncestorDeps();
-    if ((await deps.projectConfig(projectId))?.enabled === false) return null;
-    return await driftedDescendant(issue, deps, { surface: 'panel-descendant' });
-  } catch (error) {
-    console.error('panelSummary: the work items below could not be read', error?.message ?? error);
-    return null;
-  }
-}
-
 export async function getSummary(args) { return respond(async () => {
   const [issue, myself] = await Promise.all([
     readIssueSummary(args),
@@ -218,19 +206,14 @@ export async function getSummary(args) { return respond(async () => {
   // the validator while an issue above it has undecided drift
   // (lib/ancestorHold.js). Shown here so the hold names where to decide it;
   // display only, the validator reads for itself.
-  // Held from below (2026-11-22): a child with drift holds this item, and the
-  // panel names that child, where its own decision is made.
-  const [childrenAwaiting, capturedBy, heldAbove, heldBelow] = await Promise.all([
+  const [childrenAwaiting, capturedBy, heldBy] = await Promise.all([
     baseline?.tree_hash ? driftedDescendants(baseline.baseline_id).catch(() => 0)
       : baseline?.captured_by_baseline_id
         ? Promise.resolve().then(() => driftedDescendantsOfNode(baseline.captured_by_baseline_id, issueId)).catch(() => 0)
         : 0,
     baseline?.captured_by_baseline_id ? capturingParent(baseline.captured_by_baseline_id).catch(() => null) : null,
-    driftCount > 0 ? null : heldFromAbove(issue, projectId),
-    driftCount > 0 ? null : heldFromBelow(issue, projectId)
+    driftCount > 0 ? null : heldFromAbove(issue, projectId)
   ]);
-  const heldBy = heldAbove ?? heldBelow;
-  const heldDirection = heldAbove ? 'above' : heldBelow ? 'below' : null;
   // A link approved on the other end, on its way to this record
   // (jobs/linkWorker.js): the panel says so and re-reads until it lands.
   const linkPending = drifted.includes('issuelinks') ? await linkDecisionsPending(issueId).catch(() => []) : [];
@@ -255,13 +238,7 @@ export async function getSummary(args) { return respond(async () => {
 
   let livingState = 'Waiting on signature';
   if (heldBy) {
-    livingState = heldDirection === 'below'
-      ? `Held: ${heldBy.issueKey}, below this work item, has changes awaiting a decision there`
-      : `Held: ${heldBy.issueKey}, above this work item, has changes awaiting a decision there`;
-  } else if (decidesDrift && driftCount > 0 && childrenAwaiting > 0) {
-    // 2026-11-22: this item and the items below it changed since approval, and
-    // the changes do not all sit in one place. Each side is decided where it sits.
-    livingState = `Partial drift: changes on this item and in ${childrenAwaiting} child work item${childrenAwaiting === 1 ? '' : 's'} need a decision`;
+    livingState = `Held: ${heldBy.issueKey}, above this work item, has changes awaiting a decision there`;
   } else if (decidesDrift && driftCount === 0) {
     livingState = `${childrenAwaiting === 1 ? '1 child work item has' : `${childrenAwaiting} child work items have`} changes awaiting a decision`;
   } else if (decidesDrift) {
@@ -358,8 +335,7 @@ export async function getSummary(args) { return respond(async () => {
       transitionId: approval.transition_id ?? null
     } : null,
     drift: { count: driftCount, materialCount, childrenAwaiting, decidesDrift, policyIncomplete, linkPending,
-      partial: Boolean(decidesDrift && driftCount > 0 && childrenAwaiting > 0),
-      heldBy: heldBy ? { issueKey: heldBy.issueKey, issueId: heldBy.issueId, depth: heldBy.depth, direction: heldDirection } : null,
+      heldBy: heldBy ? { issueKey: heldBy.issueKey, issueId: heldBy.issueId, depth: heldBy.depth } : null,
       // Whether this viewer COULD decide drift on this baseline, independent of
       // whether the stored counter currently shows any. The client needs both.
       eligible: baselineEligible,

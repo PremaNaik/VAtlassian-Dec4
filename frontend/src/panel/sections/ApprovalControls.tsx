@@ -260,17 +260,11 @@ export default function ApprovalControls({ summary, issueKey, onDone, disabled =
         webauthn = check.assertion;
         patch(gen, { progress: recording });
       }
-      let result = assertResult(await invoke<Result & { approvalId: string; transitioned?: boolean; state?: string; transitionError?: string; restore?: { state?: string } | null }>('signature:submit', {
+      const result = assertResult(await invoke<Result & { approvalId: string; transitioned?: boolean; state?: string; transitionError?: string; restore?: { state?: string } | null }>('signature:submit', {
         challengeId: challenge.id, note, confirmed, issueKey: targetKey, ...(mode === 'totp' ? { code } : {}), ...(webauthn ? { webauthn } : {}),
         // The same map the challenge validated; the server refuses any other.
         ...(challenge.decision === 'MIXED' ? { decisions: challenge.decisions } : {})
       }));
-      // A capturing transition's baseline is published in its own call (approval:publish).
-      if (result.state === 'AWAITING_BASELINE') {
-        result = assertResult(await invoke<Result & { approvalId: string; transitioned?: boolean; state?: string; transitionError?: string; restore?: { state?: string } | null }>('signature:publish', {
-          approvalId: result.approvalId, issueKey: targetKey, preauthorize: false
-        }));
-      }
       recordHarnessEvent('UI', 'submit:recorded', { approvalId: result.approvalId, transitioned: result.transitioned, state: result.state, issueKey: targetKey });
       // The signature is spent either way; it is never offered again.
       if (lock.current === gen) lock.current = null;

@@ -1,7 +1,7 @@
 import { providerFor } from '../lib/approval/registry.js';
 import { meetsAssurance, isAssuranceLevel, effectiveAssurance, controlledAuthenticationMethod } from '../lib/approval/levels.js';
 import { makeApproval, validEvidence } from '../lib/approval/record.js';
-import { FailClosed, DENY, ancestorDriftMessage, descendantDriftMessage, needsUserConsent } from '../lib/errors.js';
+import { FailClosed, DENY, ancestorDriftMessage, needsUserConsent } from '../lib/errors.js';
 import { canonical } from '../lib/hash.js';
 import { createChallengePayload, challengeContextHash } from '../lib/approval/challenge.js';
 import { writeChallenge, getChallenge, markChallengeConsumed } from '../db/challengeStore.js';
@@ -11,7 +11,6 @@ import { REVIEW_STATE } from '../lib/interception.js';
 import { MIXED_INTENT } from '../lib/approval/mixedDecision.js';
 import { harnessLog } from '../lib/harnessLogger.js';
 import { hashBasis } from '../lib/hashBasis.js';
-import { createPublish } from './approvalPublish.js';
 
 const fail = reason => { throw new FailClosed(reason); };
 
@@ -95,15 +94,9 @@ export function createApprovalUsecases(deps) {
   // signature for one is refused here, before any authentication is spent.
   // Drift decisions are about content, not movement, and are never refused.
   async function refuseIfHeldFromAbove(issue) {
-    if (typeof deps.ancestorDrift === 'function') {
-      const above = await deps.ancestorDrift(issue);
-      if (above) throw Object.assign(new FailClosed('ANCESTOR_DRIFT'), { userMessage: ancestorDriftMessage(above) });
-    }
-    // Held by children too: a transition waits while anything below has drift.
-    if (typeof deps.descendantDrift === 'function') {
-      const below = await deps.descendantDrift(issue);
-      if (below) throw Object.assign(new FailClosed('DESCENDANT_DRIFT'), { userMessage: descendantDriftMessage(below) });
-    }
+    if (typeof deps.ancestorDrift !== 'function') return;
+    const above = await deps.ancestorDrift(issue);
+    if (above) throw Object.assign(new FailClosed('ANCESTOR_DRIFT'), { userMessage: ancestorDriftMessage(above) });
   }
 
   const challenges = {
@@ -379,16 +372,6 @@ export function createApprovalUsecases(deps) {
           ...(prepared.mixed ? { decisionMap: prepared.mixed.decisions, approvedCount: prepared.mixed.approvedIds.length,
             rejectedCount: prepared.mixed.rejectedIds.length } : {}) } });
 
-      // A capturing transition publishes its baseline in approval:publish, a
-      // separate call with its own 25-second budget. In one call the capture ran
-      // past the limit (2026-11-22). The row stays VOID, which the gate refuses,
-      // until publish activates it.
-      if (yes(ct?.capture_baseline) && row.decision === 'APPROVE') {
-        return { success: true, approvalId: row.approval_id.toString('hex'), assuranceLevel: row.assurance_level,
-          printedName: row.printed_name, meaning: row.meaning, transitioned: false, state: 'AWAITING_BASELINE',
-          baselinePublished: false, retryableApprovalId: null };
-      }
-
       // `prepared` was read and checked against the challenge in this invocation.
       const applied = await deps.apply({ issue, actor, approval: row, prepared, context, policy: ct, workflowTransition,
         preparedIsCurrent: true });
@@ -440,11 +423,9 @@ export function createApprovalUsecases(deps) {
       return { success: true, approvalId: payload.approvalId, ...await deps.performTransition(issue, transition, row) };
     } catch (error) { return failure(error); }
   }
-  const publish = createPublish(deps, { fail, actorId, failure });
-  return { challenge, submit, publish, retryTransition };
+  return { challenge, submit, retryTransition };
 }
 
 export async function submit(args) { return createApprovalUsecases(await (await import('../lib/approval/runtime.js')).approvalRuntime()).submit(args); }
-export async function publish(args) { return createApprovalUsecases(await (await import('../lib/approval/runtime.js')).approvalRuntime()).publish(args); }
 export async function retryTransition(args) { return createApprovalUsecases(await (await import('../lib/approval/runtime.js')).approvalRuntime()).retryTransition(args); }
 export async function challenge(args) { return createApprovalUsecases(await (await import('../lib/approval/runtime.js')).approvalRuntime()).challenge(args); }

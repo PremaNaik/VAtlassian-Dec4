@@ -9,6 +9,7 @@ const resolver = new Resolver();
 // Sprint readiness and signed start/complete (lib/sprintStart.js). The sprint
 // and board come from the sprint action's context, never from the payload.
 resolver.define('sprint:getReadiness', ({ payload, context }) => sprint.readiness({ payload, context }));
+resolver.define('sprint:unlock', ({ payload, context }) => sprint.unlock({ payload, context }));
 resolver.define('sprint:start', ({ payload, context }) => sprint.start({ payload, context }));
 resolver.define('sprint:complete', ({ payload, context }) => sprint.complete({ payload, context }));
 resolver.define('sprint:operation', ({ payload, context }) => sprint.operation({ payload, context }));

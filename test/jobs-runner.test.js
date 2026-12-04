@@ -55,7 +55,7 @@ test('a job that does not complete is logged with what it returned', async () =>
   const runner = await import('../src/jobs/runner.js');
   const errors = []; const original = console.error; console.error = (...a) => errors.push(a.join(' '));
   try {
-    await runner.runFiveMinute({}, { jobs: { migrate: async () => ({ ok: false, failedAt: 'v050_x' }), alerts: async () => ({ ok: true }), sourceLinks: async () => ({ ok: true }), typeProvision: async () => ({ ok: true }) } });
+    await runner.runFiveMinute({}, { jobs: { migrate: async () => ({ ok: false, failedAt: 'v050_x' }), alerts: async () => ({ ok: true }), sourceLinks: async () => ({ ok: true }) } });
   } finally { console.error = original; }
   assert.equal(errors.length, 1);
   assert.match(errors[0], /migrate/);

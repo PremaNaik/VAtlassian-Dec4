@@ -35,7 +35,7 @@ modules:
       resource: main-ui
       resolver:
         function: panel-resolver
-      title: VAtlassian
+      title: Prema Vatlassian
     - key: va-test
       icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
       resource: main-ui
@@ -47,7 +47,7 @@ modules:
       resource: main-ui
       resolver:
         function: panel-resolver
-      title: VAtlassian
+      title: Prema Vatlassian
       label: Baseline status
       dynamicProperties:
         function: issue-status
@@ -56,7 +56,7 @@ modules:
       resource: main-ui
       resolver:
         function: panel-resolver
-      title: My approvals
+      title: Prema Approvals
       layout: blank
   # Sprint readiness (src/lib/sprintReadiness.js): a sprint item is ready only
   # when its whole tree is baselined and has no undecided drift. "Check
@@ -75,11 +75,12 @@ modules:
     - key: va-authenticator
       resource: main-ui
       resolver:
+
         function: totp-resolver
-      title: VAtlassian authenticator
+      title: Prema Vatlassian Authenticator
   jira:workflowValidator:
     - key: va-gate
-      name: VAtlassian Approval
+      name: Prema Approvals
       # Attach this validator to every transition. It holds baselined items with
       # unreviewed changes until approval or restore. It requires a signature
       # only on transitions configured in VAtlassian administration.
@@ -152,7 +153,7 @@ modules:
       resource: main-ui
       resolver:
         function: admin-resolver
-      title: VAtlassian
+      title: Prema Vatlassian
       layout: blank
       sections:
         - header: Setup
@@ -187,7 +188,7 @@ modules:
       resource: main-ui
       resolver:
         function: admin-resolver
-      title: VAtlassian configuration
+      title: Prema Vatlassian configuration
       useAsConfig: true
   trigger:
     - key: va-on-issue-updated
@@ -212,15 +213,6 @@ modules:
     - key: va-on-sprint-event
       function: on-sprint-event
       events: [ avi:jira-software:started:sprint, avi:jira-software:closed:sprint ]
-    # Install-time provisioning of the Test Management work types (src/triggers/app-installed.js).
-    # Retried by the five-minute job until verified (src/jobs/typeProvision.js).
-    - key: va-on-app-installed
-      function: on-app-installed
-      events: [ avi:forge:installed:app ]
-    # A project created after install gets the five work types too (src/triggers/project-created.js).
-    - key: va-on-project-created
-      function: on-project-created
-      events: [ avi:jira:created:project ]
 
   # Temporary live probe for the attachment design (src/jobs/probe.js).
   # Read-only, guarded by the encrypted PROBE_SECRET variable. Remove when done.
@@ -320,10 +312,6 @@ modules:
       handler: triggers/issue-link.run
     - key: on-sprint-event
       handler: triggers/sprint-event.run
-    - key: on-app-installed
-      handler: triggers/app-installed.run
-    - key: on-project-created
-      handler: triggers/project-created.run
 
     - key: runner-five-minute
       handler: jobs/runner.runFiveMinute

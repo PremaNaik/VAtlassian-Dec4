@@ -5,7 +5,7 @@ import { recordHarnessEvent, getActiveTraceId } from './harness';
  * Successful mutations that persist state changes and require other views
  * to refresh.
  */
-const MUTATION_KEYS = ['signature:submit', 'signature:publish', 'approval:submit', 'approval:publish', 'approval:retryTransition', 'restore:retry'];
+const MUTATION_KEYS = ['signature:submit', 'approval:submit', 'approval:retryTransition', 'restore:retry'];
 const CONFIGURATION_MUTATIONS = new Set([
   'admin:grantAdmin', 'admin:revokeAdmin', 'admin:grantEligibility', 'admin:revokeEligibility',
   'admin:createControlledTransition', 'admin:updateControlledTransition', 'admin:revokeControlledTransition',

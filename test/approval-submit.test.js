@@ -57,24 +57,12 @@ function fixture() {
   return { deps, rows, events, request, challenges };
 }
 
-/** A direct submit, followed by the publish the client makes for a capturing transition. */
-async function submitSettled(api, args) {
-  const result = await api.submit(args);
-  if (result.state !== 'AWAITING_BASELINE') return result;
-  return api.publish({ context: args.context, payload: { approvalId: result.approvalId, issueKey: args.payload.issueKey, preauthorize: args.payload.preauthorize } });
-}
-
 /** Sign as every client does: open a challenge for the request, then answer it. */
 async function signed(deps, request) {
   const api = createApprovalUsecases(deps);
   const challenge = await api.challenge(request);
   assert.equal(challenge.success, true, JSON.stringify(challenge));
-  const submitted = await api.submit({ context: request.context, payload: { ...request.payload, challengeId: challenge.challengeId } });
-  // The client publishes a capturing transition's baseline right after its submit.
-  if (submitted.state === 'AWAITING_BASELINE') {
-    return api.publish({ context: request.context, payload: { approvalId: submitted.approvalId, issueKey: request.payload.issueKey, preauthorize: request.payload.preauthorize } });
-  }
-  return submitted;
+  return api.submit({ context: request.context, payload: { ...request.payload, challengeId: challenge.challengeId } });
 }
 
 function baselineDecisionPrepared(overrides = {}) {
@@ -125,7 +113,7 @@ test('challenge response contains the nonce, meaning and expiry the UI must disp
 test('electronic signature challenge completes with an authenticator code and no preauthorize shortcut', async () => {
   const f = fixture(), api = createApprovalUsecases(f.deps);
   const challenge = await api.challenge(f.request);
-  const result = await submitSettled(api, { context: { accountId: 'trusted' }, payload: { issueKey: 'T-10', challengeId: challenge.challengeId, confirmed: true, code: '007787' } });
+  const result = await api.submit({ context: { accountId: 'trusted' }, payload: { issueKey: 'T-10', challengeId: challenge.challengeId, confirmed: true, code: '007787' } });
   assert.equal(result.success, true);
   assert.equal(f.rows[0].state, 'CONSUMED');
 });
@@ -462,7 +450,7 @@ test('lost challenge consumption race cannot mint an approval', async () => {
   f.deps.markChallengeConsumed = async () => false;
   const api = createApprovalUsecases(f.deps);
   const challenge = await api.challenge(f.request);
-  const result = await submitSettled(api, { context: { accountId: 'trusted' }, payload: { issueKey: 'T-10', challengeId: challenge.challengeId, confirmed: true, code: '007787' } });
+  const result = await api.submit({ context: { accountId: 'trusted' }, payload: { issueKey: 'T-10', challengeId: challenge.challengeId, confirmed: true, code: '007787' } });
   assert.equal(result.success, false);
   assert.equal(result.reason, 'NO_DECISION');
   assert.equal(f.rows.length, 0);
@@ -474,7 +462,7 @@ test('challenge submit accepts an expired operation lock after challenge prepara
   });
 
   const challenge = await api.challenge(f.request);
-  const result = await submitSettled(api, {
+  const result = await api.submit({
     context: { accountId: 'trusted' },
     payload: { issueKey: 'T-10', challengeId: challenge.challengeId, confirmed: true, code: '007787' }
   });
@@ -619,7 +607,7 @@ test('signed drift approval reaches baseline capture through the panel challenge
   const api = createApprovalUsecases(f.deps);
   const payload = { ...f.request.payload, preauthorize: false };
   payload.challengeId = (await api.challenge(f.request)).challengeId;
-  const result = await submitSettled(api, { context: f.request.context, payload });
+  const result = await api.submit({ context: f.request.context, payload });
   assert.equal(result.success, true, JSON.stringify(result));
   assert.equal(result.transitioned, true);
   assert.equal(f.rows[0].drift_count, 3);
@@ -777,40 +765,4 @@ test('a work item with drift of its own is still refused a non-capturing transit
   const result = await api.submit({ context: f.request.context, payload: { ...f.request.payload, challengeId: challenge.challengeId } });
   assert.equal(result.success, false);
   assert.equal(result.reason, 'UNDECIDED_DRIFT');
-});
-
-// A capturing workflow transition signs in approval:submit and publishes its
-// baseline in approval:publish, each with its own 25-second budget.
-test('a capturing transition: submit records the signature without capturing, publish captures and activates it', async () => {
-  const f = fixture();
-  let applyCalls = 0;
-  f.deps.apply = async () => { applyCalls += 1; return { success: true, capture: { captured: true }, baselinePublished: true }; };
-  const api = createApprovalUsecases(f.deps);
-  const challenge = await api.challenge(f.request);
-  assert.equal(challenge.success, true, JSON.stringify(challenge));
-  const submitted = await api.submit({ context: f.request.context, payload: { ...f.request.payload, challengeId: challenge.challengeId } });
-  assert.equal(submitted.success, true, JSON.stringify(submitted));
-  assert.equal(submitted.state, 'AWAITING_BASELINE');
-  assert.equal(applyCalls, 0, 'submit must not capture the baseline');
-  assert.equal(f.rows[0].state, 'VOID', 'the signature is not usable until its baseline is published');
-
-  const published = await api.publish({ context: f.request.context, payload: { approvalId: submitted.approvalId, issueKey: 'T-10' } });
-  assert.equal(published.success, true, JSON.stringify(published));
-  assert.equal(published.state, 'CONSUMED', 'publish performs the exact transition, as submit did');
-  assert.equal(published.baselinePublished, true);
-  assert.equal(applyCalls, 1);
-  assert.equal(f.rows[0].state, 'CONSUMED');
-});
-
-test('publish refuses anyone but the signer, and refuses a row that is not waiting for its baseline', async () => {
-  const f = fixture();
-  const api = createApprovalUsecases(f.deps);
-  const challenge = await api.challenge(f.request);
-  const submitted = await api.submit({ context: f.request.context, payload: { ...f.request.payload, challengeId: challenge.challengeId } });
-  const stranger = await api.publish({ context: { accountId: 'someone-else' }, payload: { approvalId: submitted.approvalId, issueKey: 'T-10' } });
-  assert.equal(stranger.success, false);
-  assert.equal(f.rows[0].state, 'VOID');
-  await api.publish({ context: f.request.context, payload: { approvalId: submitted.approvalId, issueKey: 'T-10' } });
-  const again = await api.publish({ context: f.request.context, payload: { approvalId: submitted.approvalId, issueKey: 'T-10' } });
-  assert.equal(again.success, false, 'a published approval is not published twice');
 });

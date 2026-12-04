@@ -129,10 +129,8 @@ export async function writeChildBaselines({ rows, parentBaselineId, query = stor
   isDuplicateKey = store.isDuplicateKey, newId = store.newId }) {
   if (!rows?.length) return [];
   await clearUnpublished(parentBaselineId ?? rows[0].captured_by_baseline_id, query);
-  // Each child is its own issue's record, so the children are written in
-  // parallel. Done one by one, a tree of seven children took longer than Forge's
-  // 25-second limit (2026-11-22). Results keep the order of rows.
-  return Promise.all(rows.map(async row => {
+  const written = [];
+  for (const row of rows) {
     const valueRows = [];
     let valueBytes = 0;
     const encoded = Object.entries(row.raw ?? {}).map(([fieldId, rawValue]) => [fieldId, encodeValue(rawValue)]);
@@ -159,8 +157,9 @@ export async function writeChildBaselines({ rows, parentBaselineId, query = stor
       await query(`INSERT INTO va_baseline_value (issue_id, version, field_id, seq, encoding, raw_bytes, data)
         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE data = data`, batch.flat());
     }
-    return { ...row, version, baseline_id: baselineId, value_bytes: valueBytes };
-  }));
+    written.push({ ...row, version, baseline_id: baselineId, value_bytes: valueBytes });
+  }
+  return written;
 }
 
 /**

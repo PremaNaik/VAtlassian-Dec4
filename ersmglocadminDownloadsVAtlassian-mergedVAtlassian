@@ -1,0 +1,70 @@
+warning: in the working copy of 'manifest.yml', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/manifest.yml b/manifest.yml[m
+[1mindex 5d5d118..522506d 100644[m
+[1m--- a/manifest.yml[m
+[1m+++ b/manifest.yml[m
+[36m@@ -1,6 +1,6 @@[m
+ # Run `forge register` before the first deploy. Never reuse either source app ID.[m
+ app:[m
+[31m-  id: ari:cloud:ecosystem::app/1ee40184-44e9-40a9-9552-1884c206c806[m
+[32m+[m[32m  id: ari:cloud:ecosystem::app/1d49ae3f-e976-438c-893c-806c8b249351[m
+   runtime:[m
+     name: nodejs22.x[m
+ modules:[m
+[36m@@ -75,6 +75,7 @@[m [mmodules:[m
+     - key: va-authenticator[m
+       resource: main-ui[m
+       resolver:[m
+[32m+[m[41m      [m
+         function: totp-resolver[m
+       title: VAtlassian authenticator[m
+   jira:workflowValidator:[m
+[36m@@ -107,8 +108,8 @@[m [mmodules:[m
+     # Custom UI supports WebAuthn; UI Kit has no navigator for that check.[m
+     - key: va-approval-field[m
+       name: Electronic signature[m
+[31m-      description: The VAtlassian signing form for a controlled transition. Put it on[m
+[31m-        the transition screen; it asks for an authenticator code or a device[m
+[32m+[m[32m      description: The VAtlassian signing form for a controlled transition. Put it[m
+[32m+[m[32m        on the transition screen; it asks for an authenticator code or a device[m
+         check, whichever the rule requires.[m
+       type: string[m
+       resolver:[m
+[36m@@ -131,8 +132,8 @@[m [mmodules:[m
+     # "Electronic signature" on transition screens, then remove this module.[m
+     - key: va-device-approval-field[m
+       name: Electronic signature (retired)[m
+[31m-      description: Replaced by Electronic signature, which shows the same form. Remove[m
+[31m-        this field from transition screens.[m
+[32m+[m[32m      description: Replaced by Electronic signature, which shows the same form.[m
+[32m+[m[32m        Remove this field from transition screens.[m
+       type: string[m
+       resolver:[m
+         function: panel-resolver[m
+[36m@@ -212,15 +213,6 @@[m [mmodules:[m
+     - key: va-on-sprint-event[m
+       function: on-sprint-event[m
+       events: [ avi:jira-software:started:sprint, avi:jira-software:closed:sprint ][m
+[31m-    # Install-time provisioning of the Test Management work types (src/triggers/app-installed.js).[m
+[31m-    # Retried by the five-minute job until verified (src/jobs/typeProvision.js).[m
+[31m-    - key: va-on-app-installed[m
+[31m-      function: on-app-installed[m
+[31m-      events: [ avi:forge:installed:app ][m
+[31m-    # A project created after install gets the five work types too (src/triggers/project-created.js).[m
+[31m-    - key: va-on-project-created[m
+[31m-      function: on-project-created[m
+[31m-      events: [ avi:jira:created:project ][m
+ [m
+   # Temporary live probe for the attachment design (src/jobs/probe.js).[m
+   # Read-only, guarded by the encrypted PROBE_SECRET variable. Remove when done.[m
+[36m@@ -320,10 +312,6 @@[m [mmodules:[m
+       handler: triggers/issue-link.run[m
+     - key: on-sprint-event[m
+       handler: triggers/sprint-event.run[m
+[31m-    - key: on-app-installed[m
+[31m-      handler: triggers/app-installed.run[m
+[31m-    - key: on-project-created[m
+[31m-      handler: triggers/project-created.run[m
+ [m
+     - key: runner-five-minute[m
+       handler: jobs/runner.runFiveMinute[m

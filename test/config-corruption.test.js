@@ -45,8 +45,6 @@ function table(records = {}) {
     return { rows: [], metadata: {} };
   };
   globalThis.vaConfigJira = async path => {
-    // This fixture has no child work items: the children lookup answers empty.
-    if (String(path).startsWith('/rest/api/3/search/jql')) return { ok: true, json: async () => ({ issues: [], isLast: true }) };
     assert.match(String(path), /\/rest\/api\/3\/issue\/T-1\?fields=/);
     return { ok: true, json: async () => ({ id: '101', key: 'T-1', fields: {
       project: { id: '1' }, issuetype: { id: '10001' }, status: { id: '3' }, summary: 'Governed record'

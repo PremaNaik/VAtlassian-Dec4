@@ -109,11 +109,9 @@ test('trailing whitespace and line endings are normalised out of plain text', ()
   assert.equal(normaliseText('a  \r\nb'), 'a\nb');
 });
 
-test('summary, description, issuelinks, subtasks, assignee and priority are always controlled, and always added with retention ON', () => {
+test('summary, description, issuelinks, and subtasks are always controlled, and always added with retention ON', () => {
   const result = withAlwaysControlled([]);
-  assert.strictEqual(result.length, 6);
-  assert.ok(result.some(f => f.field_id === 'assignee' && f.field_kind === 'SCALAR'));
-  assert.ok(result.some(f => f.field_id === 'priority' && f.field_kind === 'SCALAR'));
+  assert.strictEqual(result.length, 4);
 
   const desc = result.find(f => f.field_id === 'description');
   assert.strictEqual(desc.store_values, true);

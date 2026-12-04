@@ -23,9 +23,6 @@ resolver.define('panel:getGlanceState', ({ payload, context }) => panel.getGlanc
 resolver.define('signature:challenge', ({ payload, context }) => approval.challenge({ payload, context }));
 resolver.define('approval:challenge', ({ payload, context }) => approval.challenge({ payload, context }));
 resolver.define('signature:submit', ({ payload, context }) => approval.submit({ payload, context }));
-// Publishes the baseline of a signed capturing transition (see approval.submit).
-resolver.define('signature:publish', ({ payload, context }) => approval.publish({ payload, context }));
-resolver.define('approval:publish', ({ payload, context }) => approval.publish({ payload, context }));
 resolver.define('approval:submit', ({ payload, context }) => approval.submit({ payload, context }));
 resolver.define('approval:retryTransition', ({ payload, context }) => approval.retryTransition({ payload, context }));
 resolver.define('drift:getState', ({ payload, context }) => drift.getState({ payload, context }));

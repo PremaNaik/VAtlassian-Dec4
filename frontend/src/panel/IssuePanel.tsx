@@ -14,11 +14,7 @@ import { resolveSelectedAction, transitionDestination } from './approvalModel';
 
 
 
-type Props = {
-  issueKey?: string; onDone?: () => void;
-  /** The transition dialog's copy: only the Baseline card and its drift decision, never the workflow controls. */
-  baselineOnly?: boolean;
-};
+type Props = { issueKey?: string; onDone?: () => void };
 
 class PanelBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -34,11 +30,6 @@ class PanelBoundary extends Component<{ children: ReactNode }, { failed: boolean
 // My Approvals (QueueList.tsx) embeds this same component with an issueKey.
 export default function IssuePanel(props: Props) {
   const [revision, setRevision] = useState(0);
-  if (props.baselineOnly) {
-    return <PanelBoundary key={props.issueKey ?? ''}>
-      <IssuePanelBody {...props} />
-    </PanelBoundary>;
-  }
   return <Page variant="panel">
     <div className="va-row va-panel-toolbar" role="toolbar" aria-label="VAtlassian controls">
       <span className="va-spacer" />
@@ -62,7 +53,7 @@ const RESTORE_POLL_LIMIT_MS = 120_000;
 /** Matches the server's marker lifetime (db/linkPendingStore.js). */
 const LINK_POLL_LIMIT_MS = 120_000;
 
-function IssuePanelBody({ issueKey: issueKeyProp, onDone, baselineOnly = false }: Props) {
+function IssuePanelBody({ issueKey: issueKeyProp, onDone }: Props) {
   // The Forge issue-panel module renders <IssuePanel/> with no props. Read the
   // issue identity from the Forge context so the shell names the work item
   // before the summary lands; `panel:getSummary` resolves the same issue from
@@ -217,14 +208,14 @@ function IssuePanelBody({ issueKey: issueKeyProp, onDone, baselineOnly = false }
             </>}
           />
           {!restoreFinished(summary.restore?.state) && restoreStatus}
-          {!baselineOnly && !reviewingDrift && (summary.transitions?.length ?? 0) > 0 && <div className="va-next">{controls}</div>}
+          {!reviewingDrift && (summary.transitions?.length ?? 0) > 0 && <div className="va-next">{controls}</div>}
         </>
       )}
 
       {/* Diagnostics are for administrators, and folded away until asked for.
           A summary that failed to load, or an admin whose incident count could
           not be read, is exactly when they are needed, so both keep the link. */}
-      {!baselineOnly && (summary ? summary.adminIncidentCount != null || summary.adminIncidentUnavailable === true : Boolean(error))
+      {(summary ? summary.adminIncidentCount != null || summary.adminIncidentUnavailable === true : Boolean(error))
         && <DiagnosticsHud summary={authoritativeSummary} evidence={evidence} />}
     </div>
   );

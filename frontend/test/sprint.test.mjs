@@ -46,10 +46,38 @@ async function type(input, value) {
 const sprint = state => ({ id: '7', name: 'Sprint 7', state, goal: '', startDate: null, endDate: '2099-01-10T00:00:00Z' });
 const item = (key, ready, reasons = []) => ({ issueId: key, issueKey: key, summary: `${key} summary`, treeSize: 2, ready, reasons });
 
+async function unlockScreen(code = '111111') {
+  await type(container.querySelector('.va-code'), code);
+  await act(() => button('Continue').click()); await flush();
+}
+
+test('a signer sees an authentication step first, and readiness appears only after the code passes', async () => {
+  const calls = await mount(key => key === 'sprint:unlock' ? { success: true }
+    : { success: true, sprint: sprint('future'), canSign: true, role: 'Sprint owner', meaning: 'I start it.',
+      assessment: { ready: true, empty: false, readyCount: 1, total: 1, readinessHash: 'h', items: [item('A-1', true)] } });
+  assert.match(text(), /Enter your authenticator code/);
+  assert.equal(/All 1 work items are ready/.test(text()), false);
+  await unlockScreen('246810');
+  assert.equal(calls.find(c => c.key === 'sprint:unlock').payload.code, '246810');
+  assert.match(text(), /All 1 work items are ready/);
+});
+
+test('a wrong authenticator code keeps readiness hidden and shows the reason', async () => {
+  await mount(key => key === 'sprint:unlock' ? { success: false, error: 'Invalid or already used code. Wait for the next code.' }
+    : { success: true, sprint: sprint('future'), canSign: true, role: 'Sprint owner', meaning: 'I start it.',
+      assessment: { ready: true, empty: false, readyCount: 1, total: 1, readinessHash: 'h', items: [item('A-1', true)] } });
+  await unlockScreen('000000');
+  assert.match(text(), /Invalid or already used code/);
+  assert.equal(/All 1 work items are ready/.test(text()), false);
+  assert.match(text(), /Enter your authenticator code/);
+});
+
 test('a sprint that is not ready shows what holds each item and offers no signature', async () => {
-  await mount(() => ({ success: true, sprint: sprint('future'), canSign: true, role: 'Sprint owner', meaning: 'I start it.',
-    assessment: { ready: false, empty: false, readyCount: 1, total: 2, readinessHash: 'h',
-      items: [item('A-1', true), item('B-1', false, [{ code: 'UNDECIDED_DRIFT', issueKey: 'B-2' }])] } }));
+  await mount(key => key === 'sprint:unlock' ? { success: true }
+    : { success: true, sprint: sprint('future'), canSign: true, role: 'Sprint owner', meaning: 'I start it.',
+      assessment: { ready: false, empty: false, readyCount: 1, total: 2, readinessHash: 'h',
+        items: [item('A-1', true), item('B-1', false, [{ code: 'UNDECIDED_DRIFT', issueKey: 'B-2' }])] } });
+  await unlockScreen();
   assert.match(text(), /1 of 2 work items are ready/);
   assert.match(text(), /B-2 has changes since approval that are not decided/);
   assert.equal(Boolean(button('Sign and start sprint')), false);
@@ -57,8 +85,10 @@ test('a sprint that is not ready shows what holds each item and offers no signat
 
 test('a ready sprint is started with the affirmation, a code and the readiness hash it showed', async () => {
   const calls = await mount(key => key === 'sprint:start' ? { success: true, operationId: 'x', state: 'DONE' }
+    : key === 'sprint:unlock' ? { success: true }
     : { success: true, sprint: sprint('future'), canSign: true, role: 'Sprint owner', meaning: 'I start it.',
       assessment: { ready: true, empty: false, readyCount: 1, total: 1, readinessHash: 'hash-1', items: [item('A-1', true)] } });
+  await unlockScreen();
   assert.match(text(), /All 1 work items are ready/);
   assert.equal(button('Sign and start sprint').disabled, true);
   await act(() => container.querySelector('input[type=checkbox]').click());
@@ -70,10 +100,15 @@ test('a ready sprint is started with the affirmation, a code and the readiness h
   assert.match(sent.payload.endDate, /^2099-01-1/);
 });
 
-test('without the sprint role the readiness is visible but nothing can be signed', async () => {
-  await mount(() => ({ success: true, sprint: sprint('future'), canSign: false, role: 'Sprint owner', meaning: 'x',
-    assessment: { ready: true, empty: false, readyCount: 1, total: 1, readinessHash: 'h', items: [item('A-1', true)] } }));
+test('without the sprint role the authentication step still comes first, then readiness, but nothing can be signed', async () => {
+  await mount(key => key === 'sprint:unlock' ? { success: true }
+    : { success: true, sprint: sprint('future'), canSign: false, role: 'Sprint owner', meaning: 'x',
+      assessment: { ready: true, empty: false, readyCount: 1, total: 1, readinessHash: 'h', items: [item('A-1', true)] } });
+  assert.match(text(), /Enter your authenticator code/);
+  assert.equal(/All 1 work items are ready/.test(text()), false);
+  await unlockScreen();
   assert.match(text(), /needs the "Sprint owner" role/);
+  assert.match(text(), /All 1 work items are ready/);
   assert.equal(Boolean(button('Sign and start sprint')), false);
 });
 

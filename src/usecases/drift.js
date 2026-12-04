@@ -97,7 +97,6 @@ export async function prepareApproval({ issue, actor, decision, expectedEvidence
     const eligible = await isEligible({ accountId: actor.accountId, projectId: prepared.projectId,
       issueTypeId: prepared.issueTypeId, role: immutable.requiredRole });
     if (!eligible) fail('NOT_ELIGIBLE');
-    if (prepared.baseline?.approved_by && String(prepared.baseline.approved_by) !== String(actor.accountId)) fail('NOT_LATEST_APPROVER');
     prepared.eligible = true;
     prepared.baselinePolicy = immutable;
     prepared.approvalPolicy = approvalPolicy;
@@ -370,7 +369,7 @@ export async function applyApproval({ issue, actor, approval, prepared, resuming
   try {
     // Re-read after the CAS: a concurrent edit must not be silently accepted. A tree APPROVE's capture
     // re-reads under this lock and refuses CONTENT_CHANGED itself; REJECT/MIXED plan writes, so re-read.
-    const captureGuards = approval.decision === 'APPROVE' && !forTransition && !!fresh.treeHash
+    const captureGuards = reuse && approval.decision === 'APPROVE' && !forTransition && !!fresh.treeHash
       && [true, 1, '1'].includes(fresh.gate?.capture_baseline);
     const checked = captureGuards ? fresh : await prepareApproval({ issue, actor, decision: approval.decision, decisions,
       expectedEvidenceHash: fresh.evidenceHash, forTransition, transition, allowBusy: true, linkPolicy: baselineLinkPolicy(approval) });

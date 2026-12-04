@@ -24,7 +24,7 @@ import { baselineDrift, logLiveDrift } from '../liveDrift.js';
 import { linkDecisionsPending } from '../../db/linkPendingStore.js';
 import { canonicaliseIssue } from '../attachmentIdentity.js';
 import { hashBasis } from '../hashBasis.js';
-import { driftedAncestor, driftedDescendant, ownDrift, childrenOfKey } from '../ancestorHold.js';
+import { driftedAncestor, ownDrift } from '../ancestorHold.js';
 
 export async function approvalContentHash({ issue, declared, modifiedFields = {}, activeBaseline, readTree, linkPolicy = null, readIssue }) {
   const { fields } = scopeFromIssue({ declared, issueFields: issue.fields, editmetaFields: {} });
@@ -80,8 +80,7 @@ function liveReads({ api, route, config, baselines, rootNodeDigests, activeRoots
     if (!response?.ok) throw new FailClosed('SERVICE_UNAVAILABLE');
     return canonicaliseIssue(await response.json());
   };
-  const childrenOf = key => childrenOfKey(api, route, key);
-  const ancestorDeps = { readIssue, childrenOf, projectConfig: config.projectConfig, activeBaseline: baselines.activeBaseline,
+  const ancestorDeps = { readIssue, projectConfig: config.projectConfig, activeBaseline: baselines.activeBaseline,
     activeRootsForNode, controlledFields: config.controlledFields, rootNodeDigests,
     exempt: async issue => !!(await testManagementRole(issue)) };
   return { readIssue, ancestorDeps };
@@ -98,7 +97,6 @@ export async function approvalRuntime() {
     // Signing a transition the validator will refuse spends an authentication
     // for nothing: a work item held from above is refused before the challenge.
     ancestorDrift: issue => driftedAncestor(issue, ancestorDeps, { surface: 'signing-ancestor' }),
-    descendantDrift: issue => driftedDescendant(issue, ancestorDeps, { surface: 'signing-descendant' }),
     // The item's OWN drift, as the validator holds it: a change below a parent
     // asks it for a decision but never holds its transitions.
     ownDriftCount: async issue => (await ownDrift(issue, ancestorDeps, 'signing-own')).length,
@@ -328,16 +326,6 @@ export async function gateRuntime() {
       // A test execution reaches Done only with every run terminal and every
       // failed run's bug created (testmgmt/executionGuard.js). Reported, not
       // thrown, like the ancestor read: gate.js refuses on it in order.
-      // Held by children (lib/ancestorHold.js driftedDescendant): an item whose
-      // own content is clean still waits while any child below it has drift.
-      // Read whatever the item's own state, since drift below it is independent.
-      let descendantDrift = null;
-      let descendantDriftError = null;
-      if (health?.enabled !== false) {
-        descendantDrift = await driftedDescendant(issue, ancestorDeps, { surface: 'gate-descendant' })
-          .catch(error => { descendantDriftError = error?.reason ?? error?.message ?? 'UNREADABLE'; return null; });
-      }
-
       let testGuard = null;
       try {
         testGuard = await executionGuard({ issue, readStatusCategory: () => statusCategory(api, route, toStatusId) });
@@ -362,7 +350,7 @@ export async function gateRuntime() {
       };
       return { ...issue, ...edge, health, item, contentHash, hashBasis: () => basis, driftCount: drift.changed.length, linkPending,
         driftedFields: drift.changed, driftDiagnostics: drift.diagnostics ?? null, driftScope: scope,
-        ancestorDrift, ancestorDriftError, descendantDrift, descendantDriftError, testGuard, closureGuard };
+        ancestorDrift, ancestorDriftError, testGuard, closureGuard };
     }
   };
 }

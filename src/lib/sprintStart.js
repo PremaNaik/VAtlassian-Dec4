@@ -221,6 +221,19 @@ export function createSprintActions(deps) {
     return { success: true, operationId, state: OPERATION_STATE.QUEUED, auditSeq: proof?.seq ?? null };
   }
 
+  /**
+   * Authentication step on "Start Sprint", shown to everyone who opens a future
+   * sprint. Verifies the user's authenticator code for this sprint and changes
+   * nothing. Only the sprint role can start it; the start itself still needs
+   * its own single-use code.
+   */
+  async function unlock(where, { code } = {}) {
+    const sprint = await sprintFor(where);
+    if (sprint.state !== 'future') refuse('NOT_FUTURE');
+    await verify(where, code, 'SPRINT_UNLOCK', sprint.id);
+    return { success: true };
+  }
+
   /** Progress of a signed operation, for the screen to poll. Only the signer's own sprint context. */
   async function operation(where, { operationId } = {}) {
     if (typeof operationId !== 'string' || !/^[0-9a-f]{32}$/.test(operationId)) refuse('NOT_FOUND');
@@ -239,7 +252,7 @@ export function createSprintActions(deps) {
     }
   };
 
-  return { readiness: guard(readiness), start: guard(start), complete: guard(complete), operation: guard(operation) };
+  return { readiness: guard(readiness), unlock: guard(unlock), start: guard(start), complete: guard(complete), operation: guard(operation) };
 }
 
 function publicSprint(s) {

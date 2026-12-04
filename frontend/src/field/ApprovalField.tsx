@@ -39,7 +39,6 @@ import { assertResult, errorMessage } from '../lib/result';
 import type { Result } from '../lib/result';
 import { PROGRESS, transitionScopeLabel } from '../panel/approvalModel';
 import { biometricStatus, confirmBiometric, enrolBiometric } from '../panel/deviceAuth';
-import IssuePanel from '../panel/IssuePanel';
 
 const CODE_LENGTH = 6;
 const MAX_ATTEMPTS = 3;
@@ -71,7 +70,7 @@ type SigningContext = {
   heldBy?: string | null; setup?: Setup;
 };
 type Challenge = Result & { challengeId: string; meaning: string; requiredAssurance: AssuranceLevel };
-type Submitted = Result & { approvalId: string; printedName?: string; meaning?: string; state?: string };
+type Submitted = Result & { approvalId: string; printedName?: string; meaning?: string };
 
 /** The one action this screen may sign for `transitionId`, or why none. */
 function exactAction(state: SigningContext, transitionId: string): { action: Action | null; blocker: string } {
@@ -82,7 +81,7 @@ function exactAction(state: SigningContext, transitionId: string): { action: Act
       : 'Transition blocked: a work item above this one could not be checked for unreviewed changes. Reopen this transition in a moment.' };
   }
   if (state.blocker === 'UNDECIDED_DRIFT' || state.drift?.blocked === true) {
-    return { action: null, blocker: 'Transition blocked: this work item has unreviewed changes since its approved baseline. Review them in the VAtlassian Baseline card above, approve or reject them, then reopen this transition.' };
+    return { action: null, blocker: 'Transition blocked: this work item has unreviewed changes since its approved baseline. Review and approve or reject those changes from the VAtlassian issue panel or My approvals, then reopen this transition.' };
   }
   const list = state.actions ?? (state.transitions ?? []).filter(t => t.eligible !== false);
   if (list.length > 1) return { action: null, blocker: AMBIGUOUS };
@@ -211,17 +210,11 @@ export default function ApprovalField({ context }: { context?: { extension?: { i
         webauthn = check.assertion;
       }
       setProgress(action.capturesBaseline ? PROGRESS.publishing : 'Recording signature');
-      let result = assertResult(await invoke<Submitted>('approval:submit', {
+      const result = assertResult(await invoke<Submitted>('approval:submit', {
         issueKey: resolvedKey, challengeId: challenge.challengeId, confirmed: true, preauthorize: true,
         ...(approvalMode(challenge.requiredAssurance) === 'totp' ? { code: withCode } : {}),
         ...(webauthn ? { webauthn } : {})
       }));
-      // A capturing transition's baseline is published in its own call (approval:publish).
-      if (result.state === 'AWAITING_BASELINE') {
-        result = assertResult(await invoke<Submitted>('approval:publish', {
-          issueKey: resolvedKey, approvalId: result.approvalId, preauthorize: true
-        }));
-      }
       setSigned(result.approvalId);
       setMessage(`Signed as ${result.printedName ?? signerName ?? 'you'}. ${result.meaning ?? challenge.meaning}`);
       // Submitted as soon as it exists as well as on the dialog's own submit:
@@ -270,9 +263,6 @@ export default function ApprovalField({ context }: { context?: { extension?: { i
   const canSign = Boolean(action) && !busy && !locked && !needsSetup && deviceReady && (mode !== 'totp' || code.length === CODE_LENGTH);
   return (
     <section className="va-sign va-sign--field" aria-label="Electronic signature">
-      {/* The same VAtlassian Baseline card as the issue panel: its state, the changes
-          waiting for a decision, and the Review, Approve and Reject controls. */}
-      {loaded && transitionId && resolvedKey && <IssuePanel baselineOnly issueKey={resolvedKey} />}
       <div role="status" aria-live="polite" className="va-secondary">{progress}</div>
       {message && <Notice danger={failed}>{message}</Notice>}
       {blocker && <Notice>{blocker}</Notice>}
@@ -281,9 +271,8 @@ export default function ApprovalField({ context }: { context?: { extension?: { i
       {action && !signed && locked && (
         <Notice danger>
           Your signing credential is locked after {MAX_ATTEMPTS} incorrect attempts, so you cannot sign right now.
-          You cannot unlock it yourself. Open Personal settings → Apps → VAtlassian authenticator to see the status.
-          A VAtlassian administrator has to issue a reset under {RECOVERY_PAGE}. After the reset, set up your
-          authenticator and biometric device again on that page, then return to this transition.
+          You cannot unlock it yourself. Ask a VAtlassian or Jira administrator to unlock it under {RECOVERY_PAGE}.
+          After that, set up your authenticator and biometric device again and return to this transition.
         </Notice>
       )}
 

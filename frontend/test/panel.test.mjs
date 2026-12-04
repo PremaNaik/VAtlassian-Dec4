@@ -1444,7 +1444,7 @@ test('the transition screen shows unresolved drift instead of biometric or signi
   :{};},{context:fieldContext});
  await act(()=>root.render(h(ApprovalField,{context:fieldContext})));await settle();
  assert.match(text(),/transition blocked/i);
- assert.match(text(),/Baseline card above/i);
+ assert.match(text(),/issue panel or My approvals/i);
  assert.equal(signButton(),undefined);
  assert.equal(codeBox(),null);
  assert.equal(signButton(),undefined);

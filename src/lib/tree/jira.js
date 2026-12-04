@@ -52,76 +52,70 @@ export function createTreeReader({ api, route, canonicalise = canonicaliseItems,
       nodes.push({ id: rootIssue.id, key: rootIssue.key, fields: rootIssue.fields });
       visited.add(rootIssue.id);
 
-      let level = [rootIssue];
+      let queue = [rootIssue];
 
-      // Breadth-first, one depth at a time. Every parent at a depth is searched in
-      // parallel (a tree of many parents took one Jira round trip per parent, and
-      // a signature timed out at Forge's 25 seconds). Children are still processed
-      // in the original order, so nodes, edges and TREE_LIMIT are unchanged.
-      while (level.length > 0) {
-        const pagesByParent = await Promise.all(level.map(async parentNode => {
-          const pages = [];
-          let nextPageToken = null;
-          let isLast = false;
-          while (!isLast) {
-            const escapedKey = parentNode.key.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-            const jql = `parent IN ("${escapedKey}")`;
-            const payload = { jql, maxResults: 100, fields: requestedFieldIds };
-            if (nextPageToken) payload.nextPageToken = nextPageToken;
-            const req = {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            };
-            const searchRes = await api.asApp().requestJira(route`/rest/api/3/search/jql`, req);
-            if (searchRes.status >= 300) {
-              throw new Error(`Failed search: ${searchRes.status}`);
-            }
-            const searchData = await searchRes.json();
-            const issues = searchData.issues || [];
-            pages.push({ issues, excluded: exclude ? await exclude(issues) : null });
-            if (searchData.nextPageToken) {
-              nextPageToken = searchData.nextPageToken;
-            } else {
-              isLast = true;
-            }
+      while (queue.length > 0) {
+        const parentNode = queue.shift();
+
+        let nextPageToken = null;
+        const maxResults = 100;
+        let isLast = false;
+
+        while (!isLast) {
+          const escapedKey = parentNode.key.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+          const jql = `parent IN ("${escapedKey}")`;
+
+          const payload = { jql, maxResults, fields: requestedFieldIds };
+          if (nextPageToken) payload.nextPageToken = nextPageToken;
+
+          const req = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          };
+
+          const searchRes = await api.asApp().requestJira(route`/rest/api/3/search/jql`, req);
+          if (searchRes.status >= 300) {
+            throw new Error(`Failed search: ${searchRes.status}`);
           }
-          return pages;
-        }));
+          const searchData = await searchRes.json();
 
-        const nextLevel = [];
-        level.forEach((parentNode, index) => {
-          for (const { issues, excluded } of pagesByParent[index]) {
-            for (const child of issues) {
-              if (excluded?.has(String(child.id))) continue;
-              if (!child.fields) child.fields = {};
-              if (!('parent' in child.fields)) child.fields.parent = null;
+          const issues = searchData.issues || [];
+          const excluded = exclude ? await exclude(issues) : null;
+          for (const child of issues) {
+            if (excluded?.has(String(child.id))) continue;
+            if (!child.fields) child.fields = {};
+            if (!('parent' in child.fields)) child.fields.parent = null;
 
-              for (const f of requestedFieldIds) {
-                if (omitted(child.fields, f)) {
-                  throw new Error(`Jira omitted requested field: ${f}`);
-                }
+            for (const f of requestedFieldIds) {
+              if (omitted(child.fields, f)) {
+                throw new Error(`Jira omitted requested field: ${f}`);
               }
-
-              if (visited.has(child.id)) {
-                // De-duplicate if it's the exact same parent (pagination artifact)
-                const existingEdge = edges.find(e => e.target === child.id);
-                if (existingEdge && existingEdge.source === parentNode.id) {
-                  continue; // Pagination duplicate, skip
-                }
-                // Otherwise it's a cycle or multi-paren
-                throw new Error('Cycle detected');
-              }
-              if (nodes.length >= TREE_LIMIT) throw new FailClosed('TREE_LIMIT_EXCEEDED');
-
-              visited.add(child.id);
-              nodes.push({ id: child.id, key: child.key, fields: child.fields });
-              edges.push({ source: parentNode.id, target: child.id });
-              nextLevel.push(child);
             }
+
+            if (visited.has(child.id)) {
+              // De-duplicate if it's the exact same parent (pagination artifact)
+              const existingEdge = edges.find(e => e.target === child.id);
+              if (existingEdge && existingEdge.source === parentNode.id) {
+                continue; // Pagination duplicate, skip
+              }
+              // Otherwise it's a cycle or multi-paren
+              throw new Error('Cycle detected');
+            }
+            if (nodes.length >= TREE_LIMIT) throw new FailClosed('TREE_LIMIT_EXCEEDED');
+
+            visited.add(child.id);
+            nodes.push({ id: child.id, key: child.key, fields: child.fields });
+            edges.push({ source: parentNode.id, target: child.id });
+            queue.push(child);
           }
-        });
-        level = nextLevel;
+
+          if (searchData.nextPageToken) {
+            nextPageToken = searchData.nextPageToken;
+          } else {
+            isLast = true;
+          }
+        }
       }
 
       await canonicalise(nodes);

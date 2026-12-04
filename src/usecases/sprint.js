@@ -64,6 +64,7 @@ export async function sprintRuntime() {
 async function actions() { return createSprintActions(await sprintRuntime()); }
 
 export async function readiness({ context }) { return (await actions()).readiness(sprintWhere(context)); }
+export async function unlock({ payload, context }) { return (await actions()).unlock(sprintWhere(context), payload ?? {}); }
 export async function start({ payload, context }) { return (await actions()).start(sprintWhere(context), payload ?? {}); }
 export async function complete({ payload, context }) { return (await actions()).complete(sprintWhere(context), payload ?? {}); }
 export async function operation({ payload, context }) { return (await actions()).operation(sprintWhere(context), payload ?? {}); }

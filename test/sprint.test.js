@@ -159,6 +159,29 @@ test('a sprint from another board is refused', async () => {
   assert.equal((await actions.readiness({ ...where, boardId: '99' })).reason, 'WRONG_BOARD');
 });
 
+test('the authentication step verifies a code for this sprint and signs and changes nothing', async () => {
+  const verified = [];
+  const { state, deps, actions } = world();
+  deps.verifyTotp = async (accountId, code, options) => { verified.push({ accountId, code, options }); return { ok: true }; };
+  const r = await actions.unlock(where, { code: '246810' });
+  assert.deepEqual(r, { success: true });
+  assert.deepEqual(verified, [{ accountId: 'acc-1', code: '246810', options: { purpose: 'SPRINT_UNLOCK', sprintId: '7' } }]);
+  assert.equal(state.audits.length + state.started.length + state.ops.size, 0);
+});
+
+test('the authentication step refuses a bad code for everyone', async () => {
+  const bad = world({ totp: { ok: false, reason: 'CODE_INVALID_OR_REPLAYED', error: 'Invalid code' } });
+  assert.equal((await bad.actions.unlock(where, { code: '000000' })).reason, 'CODE_INVALID_OR_REPLAYED');
+});
+
+test('the authentication step does not depend on the sprint role: a user without it still enters a code, and cannot start', async () => {
+  const noRole = world({ eligible: false });
+  assert.deepEqual(await noRole.actions.unlock(where, { code: '123456' }), { success: true });
+  const h = (await noRole.actions.readiness(where)).assessment.readinessHash;
+  assert.equal((await noRole.actions.start(where, { code: '123456', readinessHash: h })).reason, 'NOT_ELIGIBLE');
+  assert.equal(noRole.state.started.length, 0);
+});
+
 test('Sign and complete sprint signs the open items and destination, then queues the move and close', async () => {
   const { state, actions } = world();
   state.sprint = { ...state.sprint, state: 'active' };
